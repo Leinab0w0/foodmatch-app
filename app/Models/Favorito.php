@@ -9,10 +9,15 @@ class Favorito extends Model
 {
     protected $table = 'favoritos';
 
-    protected $fillable = ['user_id', 'restaurante_id'];
+    protected $fillable = ['user_id', 'restaurante_id', 'dispositivo'];
 
     public function restaurante(): BelongsTo
     {
         return $this->belongsTo(Restaurante::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }
