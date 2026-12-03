@@ -133,6 +133,107 @@ class MiLocalController extends Controller
         return redirect()->route('local.panel', ['tab' => 'menu'])->with('ok', 'Plato eliminado.');
     }
 
+        public function plantilla()
+    {
+        $csv = "\xEF\xBB\xBF"
+        . "nombre;descripcion;precio;disponible\r\n"
+        . "Completo italiano;Pan, vienesa, tomate y palta;2500;si\r\n"
+        . "Bebida 350 ml;;1200;si\r\n";
+
+        return response($csv, 200, [
+        'Content-Type' => 'text/csv; charset=UTF-8',
+        'Content-Disposition' => 'attachment; filename="plantilla-menu.csv"',
+        ]);
+    }
+
+    public function importar(Request $request)
+    {
+        $local = $this->local($request);
+        $request->validate(['archivo' => 'required|file|max:2048']);
+        $volver = redirect()->route('local.panel', ['tab' => 'menu']);
+
+        $archivo = $request->file('archivo');
+        if (! in_array(strtolower($archivo->getClientOriginalExtension()), ['csv', 'txt'])) {
+            return $volver->with('ok', 'El archivo debe ser .csv (en Excel: Guardar como → CSV).');
+        }
+
+        $f = fopen($archivo->getRealPath(), 'r');
+        $primera = (string) fgets($f);
+        rewind($f);
+        $sep = substr_count($primera, ';') >= substr_count($primera, ',') ? ';' : ',';
+
+        $limpiar = function ($v) {
+            $v = (string) $v;
+            if (! mb_check_encoding($v, 'UTF-8')) {
+                $v = mb_convert_encoding($v, 'UTF-8', 'Windows-1252');
+            }
+            return trim(str_replace("\xEF\xBB\xBF", '', $v));
+        };
+        $norm = fn ($v) => strtr(mb_strtolower($v), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+
+        $cols = [];
+        foreach ((array) fgetcsv($f, 0, $sep) as $i => $c) {
+            $cols[$norm($limpiar($c))] = $i;
+        }
+        if (! isset($cols['nombre'], $cols['precio'])) {
+            fclose($f);
+            return $volver->with('ok', 'No encontré las columnas "nombre" y "precio". Usa la plantilla.');
+        }
+
+        $existentes = $local->productos()->get()->keyBy(fn ($p) => mb_strtolower($p->nombre));
+        $nuevos = 0;
+        $actualizados = 0;
+        $omitidas = [];
+        $n = 1;
+
+        while (($fila = fgetcsv($f, 0, $sep)) !== false) {
+            $n++;
+            if ($n > 301) {
+                $omitidas[] = 'máximo 300 filas';
+                break;
+            }
+            if (count(array_filter($fila, fn ($c) => trim((string) $c) !== '')) === 0) {
+                continue;
+            }
+            $get = fn ($k) => isset($cols[$k], $fila[$cols[$k]]) ? $limpiar($fila[$cols[$k]]) : '';
+
+            $nombre = mb_substr($get('nombre'), 0, 120);
+            $precio = (int) preg_replace('/\D/', '', $get('precio'));
+            if ($nombre === '') {
+                $omitidas[] = "fila $n (sin nombre)";
+                continue;
+            }
+            if ($precio < 100 || $precio > 200000) {
+                $omitidas[] = "fila $n (precio debe ser entre 100 y 200000)";
+                continue;
+            }
+
+            $datos = [
+                'nombre' => $nombre,
+                'descripcion' => mb_substr($get('descripcion'), 0, 255) ?: null,
+                'precio' => $precio,
+                'disponible' => ! in_array($norm($get('disponible')), ['no', '0', 'false', 'n']),
+            ];
+            $clave = mb_strtolower($nombre);
+            if ($existentes->has($clave)) {
+                $existentes[$clave]->update($datos);
+                $actualizados++;
+            } else {
+                $existentes[$clave] = $local->productos()->create($datos);
+                $nuevos++;
+            }
+        }
+        fclose($f);
+        $this->recalcularPrecio($local);
+
+        $msg = "Importación lista: $nuevos nuevos, $actualizados actualizados.";
+        if ($omitidas) {
+            $msg .= ' Omitidas: ' . implode(', ', array_slice($omitidas, 0, 5)) . (count($omitidas) > 5 ? '…' : '') . '.';
+        }
+
+        return $volver->with('ok', $msg);
+    }
+
     private function recalcularPrecio(Restaurante $local): void
     {
         $promedio = $local->productos()->where('disponible', true)->avg('precio');

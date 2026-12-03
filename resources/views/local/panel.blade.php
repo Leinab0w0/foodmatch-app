@@ -67,6 +67,16 @@
 
     {{-- ================= MENÚ ================= --}}
     <section class="seccion {{ $tab === 'menu' ? 'on' : '' }}" id="tab-menu">
+            <div class="tarjeta">
+            <div style="font-weight:800;font-size:16px">📥 Cargar varios platos de una vez</div>
+            <div class="meta">Descarga la plantilla, llénala en Excel y súbela como CSV. Si un plato ya existe, se actualiza.</div>
+            <a class="btn" style="width:100%;text-align:center;margin:8px 0" href="{{ route('local.menu.plantilla') }}">⬇️ Descargar plantilla</a>
+            <form method="POST" action="{{ route('local.menu.importar') }}" enctype="multipart/form-data" style="margin:0">
+                @csrf
+                <input class="field" type="file" name="archivo" accept=".csv,.txt" required>
+                <button class="btn" style="width:100%">Subir y cargar</button>
+            </form>
+        </div>
         <form method="POST" action="{{ route('local.menu.store') }}" class="tarjeta">
             @csrf
             <div style="font-weight:800;font-size:16px">Agregar un plato</div>

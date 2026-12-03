@@ -15,10 +15,10 @@ use App\Http\Middleware\EsAdmin;
 use App\Http\Middleware\EsLocal;
 use Illuminate\Support\Facades\Route;
 
-// La portada manda al login real de Breeze.
+// La portada manda al login real de Breeze
 Route::redirect('/', '/login');
 
-// Pantallas de FoodMatch: sesión iniciada Y correo verificado.
+// Pantallas de FoodMatch: sesión iniciada Y correo verificado
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/explorar', [ExplorarController::class, 'index'])->name('explorar');
     Route::get('/filtros', [ExplorarController::class, 'filtros'])->name('filtros');
@@ -47,6 +47,8 @@ Route::middleware(['auth', 'verified', EsLocal::class])->prefix('mi-local')->nam
     Route::post('/menu', [MiLocalController::class, 'productoStore'])->name('menu.store');
     Route::post('/menu/{producto}/disponible', [MiLocalController::class, 'productoToggle'])->name('menu.toggle');
     Route::delete('/menu/{producto}', [MiLocalController::class, 'productoDestroy'])->name('menu.destroy');
+    Route::get('/menu/plantilla', [MiLocalController::class, 'plantilla'])->name('menu.plantilla');
+    Route::post('/menu/importar', [MiLocalController::class, 'importar'])->name('menu.importar');
 });
 
 // Panel de administración: sesión iniciada Y rol de admin.
