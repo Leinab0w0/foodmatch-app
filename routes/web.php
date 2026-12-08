@@ -26,6 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/ficha/{restaurante?}', [FichaController::class, 'show'])->name('ficha');
     Route::get('/favoritos', [FavoritoController::class, 'index'])->name('favoritos');
     Route::post('/favoritos/{restaurante}', [FavoritoController::class, 'toggle'])->name('favoritos.toggle');
+    Route::get('/avisos/contadores', [FavoritoController::class, 'contadores'])->name('avisos.contadores');
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');
     Route::post('/perfil/preferencias', [PerfilController::class, 'guardarPreferencias'])->name('perfil.preferencias');
 

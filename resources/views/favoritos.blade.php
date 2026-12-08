@@ -12,6 +12,22 @@
         <div class="reco" style="margin:8px 0;padding:9px 14px">{{ session('ok') }}</div>
     @endif
 
+    @if ($avisos->isNotEmpty())
+        <div class="h2">🔔 Ofertas de tus locales <span class="meta">({{ $nuevos->count() }} nuevas)</span></div>
+                @foreach ($avisos as $a)
+            <div class="rowi">
+                <a href="{{ route('ficha', $a->restaurante) }}" style="flex:1;min-width:0">
+                    <b>{{ $a->restaurante->nombre }}</b>: {{ $a->titulo }}
+                    <br><span class="meta">{{ $a->created_at->format('d/m H:i') }}@if ($a->detalle) · {{ $a->detalle }}@endif</span>
+                </a>
+                @if ($nuevos->contains($a->id))
+                    <span class="ok">Nueva</span>
+                @endif
+            </div>
+        @endforeach
+        <div class="h2">Mis locales</div>
+    @endif
+
     @forelse ($favoritos as $f)
         @php $r = $f->restaurante; @endphp
         <div class="rowi">

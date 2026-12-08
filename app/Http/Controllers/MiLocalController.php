@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Aviso;
+use App\Models\Favorito;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Promocion;
@@ -10,8 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Panel del DUEÑO de local: administra solo su propio local (datos, foto, menú y ofertas).
- * El local siempre sale de la cuenta (restaurante_id): no se puede tocar otro local.
+ * Panel del DUEÑO de local: administra solo su propio local (datos, foto, menú y ofertas)
+ * El local siempre sale de la cuenta (restaurante_id): no se puede tocar otro local
  */
 class MiLocalController extends Controller
 {
@@ -63,7 +65,7 @@ class MiLocalController extends Controller
         return redirect()->route('local.panel', ['tab' => 'datos'])->with('ok', 'Datos guardados.');
     }
 
-    // ---------- Ofertas ----------
+     // ---------- Ofertas ----------
 
     public function promoStore(Request $request)
     {
@@ -81,12 +83,27 @@ class MiLocalController extends Controller
             default => null,
         };
 
-        $local->promociones()->create([
+        $promo = $local->promociones()->create([
             'titulo' => $datos['titulo'],
             'detalle' => $datos['detalle'] ?? null,
             'fecha_fin' => $fin,
             'activa' => true,
         ]);
+
+        // Un aviso por persona que tiene este local en favoritos (solo cuentas registradas).
+        $destinatarios = Favorito::where('restaurante_id', $local->id)->pluck('user_id')->unique();
+        if ($destinatarios->isNotEmpty()) {
+            $ahora = now();
+            Aviso::insertOrIgnore($destinatarios->map(fn ($uid) => [
+                'user_id' => $uid,
+                'restaurante_id' => $local->id,
+                'promocion_id' => $promo->id,
+                'titulo' => $datos['titulo'],
+                'detalle' => $datos['detalle'] ?? null,
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ])->values()->all());
+        }
 
         return redirect()->route('local.panel', ['tab' => 'ofertas'])->with('ok', '¡Oferta publicada! Ya la ven los clientes.');
     }
@@ -98,6 +115,7 @@ class MiLocalController extends Controller
 
         return redirect()->route('local.panel', ['tab' => 'ofertas'])->with('ok', 'Oferta eliminada.');
     }
+
 
     // ---------- Menú ----------
 
