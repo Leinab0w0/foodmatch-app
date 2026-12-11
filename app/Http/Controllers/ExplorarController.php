@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Buscador;
 use App\Models\Categoria;
 use App\Models\Restaurante;
 use Illuminate\Http\Request;
@@ -61,18 +62,16 @@ class ExplorarController extends Controller
             $consulta->where('precio_promedio', '<=', $presupuesto);
         }
         if ($texto !== '') {
-            // Busca por nombre del local, por categoría o por productos del menú.
-            $consulta->where(function ($q) use ($texto) {
-                $q->where('nombre', 'like', '%' . $texto . '%')
-                  ->orWhereHas('categoria', function ($c) use ($texto) {
-                      $c->where('nombre', 'like', '%' . $texto . '%');
-                  });
-                if (method_exists(Restaurante::class, 'productos')) {
-                    $q->orWhereHas('productos', function ($p) use ($texto) {
-                        $p->where('nombre', 'like', '%' . $texto . '%');
-                    });
-                }
-            });
+        // Búsqueda tolerante: ignora tildes y mayúsculas, y perdona errores de tipeo.
+            $ids = Restaurante::with(['categoria', 'productos'])->get()
+                ->filter(function ($r) use ($texto) {
+                    return Buscador::coincide($texto, array_merge(
+                        [$r->nombre, $r->categoria->nombre ?? ''],
+                        $r->productos->pluck('nombre')->all()
+                    ));
+                })
+                ->pluck('id')->all();
+            $consulta->whereIn('id', $ids);
         }
         if (! empty($slugs)) {
             $consulta->whereHas('categoria', function ($q) use ($slugs) {
