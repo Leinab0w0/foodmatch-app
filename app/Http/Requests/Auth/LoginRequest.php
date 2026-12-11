@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 class LoginRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Indica si el usuario está autorizado para hacer esta solicitud
      */
     public function authorize(): bool
     {
@@ -21,7 +21,18 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Convierte el correo a minúsculas y le quita espacios antes de validar,
+     * para que "Lei@Gmail.com " entre igual que "lei@gmail.com"
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'email' => Str::lower(trim((string) $this->input('email'))),
+        ]);
+    }
+
+    /**
+     * Reglas de validación que se aplican a la solicitud
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -34,7 +45,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Intenta autenticar al usuario con las credenciales de la solicitud
      *
      * @throws ValidationException
      */
@@ -54,7 +65,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
+     * Verifica que no se hayan hecho demasiados intentos de inicio de sesión
      *
      * @throws ValidationException
      */
@@ -77,7 +88,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Obtiene la clave que limita los intentos (correo + dirección IP)
      */
     public function throttleKey(): string
     {
