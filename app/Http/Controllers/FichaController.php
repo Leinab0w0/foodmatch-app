@@ -41,8 +41,9 @@ class FichaController extends Controller
             'promo' => $restaurante->promociones->first(),
             'distancia' => $distancia,
             'rutaUrl' => $rutaUrl,
+            'rutaApp' => route('explorar', array_filter(['lat' => $request->query('lat'), 'lng' => $request->query('lng'), 'ruta' => $restaurante->id])),
             'conUbicacion' => array_filter($request->only(['lat', 'lng'])),
-            'esFavorito' => Favorito::where('user_id', $request->user()->id)->where('restaurante_id', $restaurante->id)->exists(),
+            'esFavorito' => $request->user() ? Favorito::where('user_id', $request->user()->id)->where('restaurante_id', $restaurante->id)->exists() : false,
             'estimado' => $restaurante->osm_id && $restaurante->productos->isEmpty(),
         ]);
     }

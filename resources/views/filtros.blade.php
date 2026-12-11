@@ -5,7 +5,7 @@
 @section('content')
 @php
     // Valores actuales (si ya había filtros puestos, la pantalla los recuerda)
-    $presupuesto = (int) request('presupuesto', Auth::user()->presupuesto_habitual ?: 15000);
+    $presupuesto = (int) request('presupuesto', Auth::user()?->presupuesto_habitual ?: 15000);
     $radio = request('radio', 5);
     $seleccion = (array) request('categorias', []);
     $conUbicacion = array_filter(request()->only(['lat', 'lng', 'q']));

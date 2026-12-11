@@ -4,6 +4,28 @@
 
 @section('content')
 <style>
+    /* ===== Estilo y Cuadro ===== */
+    .ubipanel{position:fixed;left:12px;right:12px;bottom:16px;z-index:1200;background:#fff;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:420px;margin:0 auto;display:none}
+    .ubipanel.on{display:block}
+    .ubipanel h3{margin:0 0 4px;font-size:16px}
+    .ubipanel p{margin:0 0 10px;font-size:13px;color:#6b6862}
+    .ubi-form{display:flex;gap:8px;margin-bottom:8px}
+    .ubi-form input{flex:1;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:14px}
+    .ubi-form button,.ubi-botones button,.ubi-opcion{font:inherit;cursor:pointer}
+    .ubi-form button{padding:10px 14px;border:0;border-radius:10px;background:#e8590c;color:#fff;font-weight:600}
+    #ubi-res{margin-bottom:8px}
+    .ubi-opcion{display:block;width:100%;text-align:left;padding:10px;margin-bottom:6px;border:1px solid #eee;border-radius:10px;background:#faf8f5;font-size:13px}
+    .ubi-botones{display:flex;gap:8px}
+    .ubipanel h3, .ubipanel .ubi-form input, .ubipanel .ubi-opcion, .ubipanel .ubi-botones button { color: #2b2622; }
+    .ubipanel .ubi-form input { background: #fff; }
+    .ubipanel .ubi-form button { color: #fff; }
+    .ubipanel p { color: #6b6862; }
+    #ubi-res { color: #2b2622 !important; font-size: 13px; }
+    .ubipanel .ubi-botones { display: flex !important; gap: 10px; margin-top: 4px; }
+    .ubipanel .ubi-botones button {flex: 1 !important; padding: 12px 8px !important; border-radius: 12px !important;font-size: 14px !important; font-weight: 700 !important; cursor: pointer;}
+    .ubipanel #ubi-elegir { background: #fff3ec !important; color: #e8590c !important; border: 1.5px solid #e8590c !important; }
+    .ubipanel #ubi-cerrar { background: #f1efec !important; color: #6b6862 !important; border: 1.5px solid #e2dfda !important; }
+    .ubipanel .ubi-opcion { color: #2b2622 !important; background: #faf8f5 !important; padding: 11px !important; border-radius: 10px !important; }
     /* ===== Explorar: pantalla completa y panel deslizable ===== */
     .app.explorar { height: 100vh; height: 100dvh; padding: 0; }
     .app.explorar .sheet {
@@ -90,6 +112,19 @@
 
     <div class="toast" id="aviso" role="status"></div>
 
+    <div class="ubipanel" id="ubipanel">
+    <h3>📍 ¿Dónde estás?</h3>
+    <p id="ubi-texto">No pudimos usar tu ubicación. Escribe tu dirección o elige un punto en el mapa.</p>
+    <form class="ubi-form" id="ubi-form">
+        <input type="text" id="ubi-dir" placeholder="Ej: Ugalde 123" autocomplete="off">
+        <button type="submit">Buscar</button>
+    </form>
+    <div id="ubi-res"></div>
+    <div class="ubi-botones">
+        <button type="button" id="ubi-elegir">Elegir en el mapa</button>
+        <button type="button" id="ubi-cerrar">Ahora no</button>
+    </div>
+</div>
     
     {{-- Ruta dentro de la app: se abre al tocar "Cómo llegar" en un local --}}
     <div class="rutapanel" id="rutapanel">
@@ -166,6 +201,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const centro = @json($centro);
     const pines = @json($pines);
     const ubicacionReal = @json($ubicacionReal);
+    const rutaId = @json($rutaId);
 
     /* ---------- Avisos cortos ---------- */
     const aviso = document.getElementById('aviso');
@@ -296,7 +332,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (rutaCapa) { map.removeLayer(rutaCapa); rutaCapa = null; }
 
         pedirRuta(modo).then(function (r) {
-            if (modoActual !== modo) { return; }   // cambiaste de modo mientras cargaba
+            if (modoActual !== modo) { return; }   // cambias de modo mientras carga
             rutaCapa = L.polyline(r.coords, { color: COLORES[modo], weight: 6, opacity: .9, dashArray: modo === 'micro' ? '10 10' : null }).addTo(map);
             map.fitBounds(rutaCapa.getBounds(), { paddingTopLeft: [40, 230], paddingBottomRight: [40, 120] });
             const km = distTexto(r.dist);
@@ -395,15 +431,79 @@ document.addEventListener('DOMContentLoaded', function () {
         window.location.replace(url.toString());
     }
 
-    function errorUbicacion(err) {
-        if (err && err.code === 1) {
-            mostrarAviso('La ubicación está bloqueada. Toca el candado 🔒 junto a la dirección, permite "Ubicación" y vuelve a tocar 📍. Mientras tanto usamos el centro de Melipilla.');
-        } else if (err && err.code === 2) {
-            mostrarAviso('No pudimos detectar dónde estás (¿GPS apagado?). Usamos el centro de Melipilla.');
-        } else {
-            mostrarAviso('Tardó demasiado en encontrar tu ubicación. Toca 📍 para reintentar.');
-        }
+      /* ---------- Ubicación por dirección ---------- */
+    const GEO_URL = @json(route('geocodificar'));
+    const ubiPanel = document.getElementById('ubipanel');
+    const ubiRes = document.getElementById('ubi-res');
+    const ubiDir = document.getElementById('ubi-dir');
+    let ubiModoMapa = false;
+
+    function usarPos(lat, lng) {
+        ubiModoMapa = false;
+        map.getContainer().style.cursor = '';
+        ubiPanel.classList.remove('on');
+        guardarPos(lat, lng);
+        dibujarPunto(lat, lng, 60);
+        try { sessionStorage.removeItem('fm_recarga'); } catch (e) {}
+        recargarConPos(lat, lng);
     }
+
+    function errorUbicacion(err, esClick) {
+        try {
+            if (!esClick && sessionStorage.getItem('fm_ubi_ahora_no')) { return; }
+        } catch (e) {}
+        let texto = 'No pudimos usar tu ubicación. Escribe tu dirección o elige un punto en el mapa.';
+        if (err && err.code === 1) {
+            texto = 'La ubicación está bloqueada. Escribe tu dirección o elige un punto en el mapa.';
+        } else if (err && err.code === 2) {
+            texto = 'No pudimos detectar dónde estás. Escribe tu dirección o elige un punto en el mapa.';
+        }
+        document.getElementById('ubi-texto').textContent = texto;
+        ubiPanel.classList.add('on');
+    }
+
+    document.getElementById('ubi-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        const q = ubiDir.value.trim();
+        if (q.length < 3) { ubiRes.textContent = 'Escribe al menos 3 letras.'; return; }
+        ubiRes.textContent = 'Buscando…';
+        fetch(GEO_URL + '?q=' + encodeURIComponent(q))
+            .then(function (r) { return r.json(); })
+            .then(function (lista) {
+                ubiRes.innerHTML = '';
+                if (!lista.length) {
+                    ubiRes.textContent = 'No encontramos esa dirección. Prueba con calle y número, o elige en el mapa.';
+                    return;
+                }
+                lista.forEach(function (item) {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'ubi-opcion';
+                    b.textContent = '📍 ' + item.nombre;
+                    b.addEventListener('click', function () { usarPos(item.lat, item.lng); });
+                    ubiRes.appendChild(b);
+                });
+            })
+            .catch(function () {
+                ubiRes.textContent = 'No pudimos buscar ahora. Intenta de nuevo o elige en el mapa.';
+            });
+    });
+
+    document.getElementById('ubi-elegir').addEventListener('click', function () {
+        ubiModoMapa = true;
+        ubiPanel.classList.remove('on');
+        map.getContainer().style.cursor = 'crosshair';
+        mostrarAviso('Toca en el mapa el lugar donde estás.');
+    });
+
+    document.getElementById('ubi-cerrar').addEventListener('click', function () {
+        ubiPanel.classList.remove('on');
+        try { sessionStorage.setItem('fm_ubi_ahora_no', '1'); } catch (e) {}
+    });
+
+    map.on('click', function (e) {
+        if (ubiModoMapa) { usarPos(e.latlng.lat, e.latlng.lng); }
+    });
 
     function pedirUbicacion(esClick, intentoPreciso) {
         if (!navigator.geolocation) { mostrarAviso('Este navegador no permite usar la ubicación.'); return; }
@@ -422,7 +522,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }, function (err) {
             if (preciso && err && err.code !== 1) { pedirUbicacion(esClick, false); return; } // reintento sin GPS fino (PC / Wi-Fi)
-            if (esClick || !ubicacionReal) { errorUbicacion(err); }
+            if (esClick || (!ubicacionReal && !leerPos())) { errorUbicacion(err, esClick); }
         }, preciso
             ? { timeout: 8000, enableHighAccuracy: true, maximumAge: 30000 }
             : { timeout: 15000, enableHighAccuracy: false, maximumAge: 300000 });
@@ -546,9 +646,19 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('resize', reajustar);
     window.addEventListener('orientationchange', function () { setTimeout(reajustar, 250); });
 
-    medir();
+        medir();
     aplicar(snaps.peek, false);
     setPosicion('peek');
+
+    // Si vienes de la ficha con "Cómo llegar", abre directo el panel de ruta de ese local
+    if (rutaId) {
+        const idx = pines.findIndex(function (p) { return p.id === rutaId; });
+        if (idx >= 0) {
+            setTimeout(function () { abrirRuta(idx); }, 600);
+        } else {
+            mostrarAviso('No encontramos ese local en el mapa.');
+        }
+    }
 });
 </script>
 @endsection

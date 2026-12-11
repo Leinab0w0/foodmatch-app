@@ -12,11 +12,17 @@
 @endphp
 <nav class="tab" aria-label="Navegación">
     <a class="{{ $activo === 'explorar' ? 'on' : '' }}" href="{{ route('explorar', $q) }}"><b>🧭</b>Explorar</a>
-    <a class="punto {{ $activo === 'favoritos' ? 'on' : '' }}" href="{{ route('favoritos') }}"><b>♥</b>Favoritos <i data-badge="favoritos" @if (! $avisosSinLeer) style="display:none" @endif>{{ $avisosSinLeer }}</i></a>
-    @if ($esDueno)
-        <a class="{{ $activo === 'local' ? 'on' : '' }}" href="{{ route('local.panel') }}"><b>🏪</b>Mi local</a>
+    @if ($u)
+        <a class="punto {{ $activo === 'favoritos' ? 'on' : '' }}" href="{{ route('favoritos') }}"><b>♥</b>Favoritos <i data-badge="favoritos" @if (! $avisosSinLeer) style="display:none" @endif>{{ $avisosSinLeer }}</i></a>
+        @if ($esDueno)
+            <a class="{{ $activo === 'local' ? 'on' : '' }}" href="{{ route('local.panel') }}"><b>🏪</b>Mi local</a>
+        @endif
+        <a class="punto {{ $activo === 'perfil' ? 'on' : '' }}" href="{{ route('perfil') }}"><b>👤</b>Perfil <i data-badge="perfil" @if (! $sinLeer) style="display:none" @endif>{{ $sinLeer }}</i></a>
+    @else
+        {{-- Invitado: puede explorar, pero favoritos y perfil piden iniciar sesión --}}
+        <a href="{{ route('login') }}"><b>♥</b>Favoritos</a>
+        <a href="{{ route('login') }}"><b>🔑</b>Ingresar</a>
     @endif
-    <a class="punto {{ $activo === 'perfil' ? 'on' : '' }}" href="{{ route('perfil') }}"><b>👤</b>Perfil <i data-badge="perfil" @if (! $sinLeer) style="display:none" @endif>{{ $sinLeer }}</i></a>
 </nav>
 @if ($u)
 <script>

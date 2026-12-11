@@ -26,15 +26,19 @@
         @if ($r->direccion)<div class="meta" style="margin-top:6px">📍 {{ $r->direccion }}</div>@endif
         @if ($r->telefono_contacto)<div class="meta">📞 <a href="tel:{{ preg_replace('/[^0-9+]/', '', $r->telefono_contacto) }}" style="color:var(--brand3)">{{ $r->telefono_contacto }}</a></div>@endif
 
-        {{-- Botones principales: Cómo llegar | ♡ Guardar --}}
+        {{-- Botones principales: Cómo llegar | ♡ Guardar (solo con cuenta) --}}
         <div style="display:flex;gap:10px;margin-top:6px">
-            <a class="btn" style="flex:1" href="{{ $rutaUrl }}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
-            <form method="POST" action="{{ route('favoritos.toggle', $r) }}" style="flex:1;margin:0">
-                @csrf
-                <button class="btn ghost" style="width:100%;{{ $esFavorito ? 'color:var(--pink);border-color:var(--pink)' : '' }}">
-                    {{ $esFavorito ? '♥ Guardado' : '♡ Guardar' }}
-                </button>
-            </form>
+            <a class="btn" style="flex:1" href="{{ $rutaApp }}">🧭 Cómo llegar</a>
+            @auth
+                <form method="POST" action="{{ route('favoritos.toggle', $r) }}" style="flex:1;margin:0">
+                    @csrf
+                    <button class="btn ghost" style="width:100%;{{ $esFavorito ? 'color:var(--pink);border-color:var(--pink)' : '' }}">
+                        {{ $esFavorito ? '♥ Guardado' : '♡ Guardar' }}
+                    </button>
+                </form>
+            @else
+                <a class="btn ghost" style="flex:1;text-align:center" href="{{ route('login') }}">♡ Inicia sesión para guardar</a>
+            @endauth
         </div>
 
         <div class="h2">🍽 Menú</div>
