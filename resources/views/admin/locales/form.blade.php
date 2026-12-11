@@ -31,9 +31,9 @@
         <input class="field" name="tipo_comida" placeholder="Tipo de comida (ej: Completos y churrascos)" value="{{ old('tipo_comida', $local->tipo_comida) }}" required>
         <input class="field" type="number" name="precio_promedio" placeholder="Precio promedio en $" value="{{ old('precio_promedio', $local->precio_promedio) }}" required>
         <input class="field" name="direccion" placeholder="Dirección real (calle y número)" value="{{ old('direccion', $local->direccion) }}">
-        <input class="field" name="latitud" placeholder="Latitud (ej: -33.6881)" value="{{ old('latitud', $local->latitud) }}" required>
-        <input class="field" name="longitud" placeholder="Longitud (ej: -71.2153)" value="{{ old('longitud', $local->longitud) }}" required>
-        <div class="meta" style="margin-top:4px">Tip: en Google Maps haz click derecho sobre el local y copia las coordenadas.</div>
+        <input class="field" name="latitud" id="f-lat" placeholder="Pega aquí las coordenadas de Google Maps (ej: -33.6881, -71.2153)" value="{{ old('latitud', $local->latitud) }}" required>
+        <input class="field" name="longitud" id="f-lng" placeholder="Longitud (se llena sola al pegar arriba)" value="{{ old('longitud', $local->longitud) }}" required>
+        <div class="meta" style="margin-top:4px">Tip: en Google Maps haz click derecho sobre el local, toca los números que aparecen arriba (se copian solos) y pégalos en el primer campo.</div>
         <input class="field" name="horario" placeholder="Horario (ej: Lun-Sáb 10:00–22:00)" value="{{ old('horario', $local->horario) }}">
         <input class="field" name="telefono_contacto" placeholder="Teléfono (opcional)" value="{{ old('telefono_contacto', $local->telefono_contacto) }}">
 
@@ -48,6 +48,25 @@
 
         <button class="btn" style="width:100%">{{ $local->exists ? 'Guardar cambios' : 'Crear local' }}</button>
     </form>
+
+        <script>
+    (function () {
+        var lat = document.getElementById('f-lat');
+        var lng = document.getElementById('f-lng');
+        if (!lat || !lng) { return; }
+        // Acepta "-33.6881, -71.2153", "-33.6881 -71.2153" o con punto y coma
+        var patron = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/;
+        function repartir(campo) {
+            var m = campo.value.match(patron);
+            if (m) {
+                lat.value = m[1];
+                lng.value = m[2];
+            }
+        }
+        lat.addEventListener('input', function () { repartir(lat); });
+        lng.addEventListener('input', function () { repartir(lng); });
+    })();
+    </script>
 
     @if ($local->exists)
         {{-- ===== Dueño del local: solo el superadmin autoriza ===== --}}
